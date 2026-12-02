@@ -23,7 +23,7 @@ Rackmount has **no login** on purpose: it's a household app on the home network,
 | **Reading other files** | Photos are served only for names matching `<exercise>_<0\|1>.jpg` from the photos folder; static files from the app's own folder. |
 | **Injection** | All database queries are parameterized; all page text is HTML-escaped (including profile names). |
 | **Information leaks** | No API schema or docs endpoints; the server doesn't announce its software name. |
-| **Supply chain** | Python packages are pinned to exact versions; exercise data and photos come from a public-domain repository over HTTPS and are type- and size-checked. The container's GitHub key is **read-only**. |
+| **Supply chain** | Python packages are pinned to exact versions; exercise data and photos come from a public-domain repository over HTTPS and are type- and size-checked. The container's GitHub key is **read-only**. With auto-update on, whatever is pushed to `main` is installed by the next daily check, so only push code you'd run. |
 
 ## What it deliberately does not do
 

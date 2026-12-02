@@ -67,7 +67,15 @@ The app runs sandboxed as its own user, but the container's own SSH login is up 
 | Status / logs | `systemctl status fitness-planner` · `journalctl -u fitness-planner -f` |
 | Restart | `systemctl restart fitness-planner` |
 | Reach it by a name, not just the IP | `EXTRA_HOSTS="fitness.lan" bash /opt/fitness-planner/deploy/install.sh` (remembered for later updates) |
-| Different port | `PORT=8080 bash /opt/fitness-planner/deploy/install.sh` |
+| Different port | `PORT=8080 bash /opt/fitness-planner/deploy/install.sh` (remembered for later updates) |
+| Update automatically every day | `AUTO_UPDATE=on AUTO_UPDATE_TIME=12:00 bash /opt/fitness-planner/deploy/install.sh` (24-hour time, container's time zone; default 04:00) |
+| Auto-update: next run / log | `systemctl list-timers fitness-planner-update` · `journalctl -u fitness-planner-update` |
+| Turn auto-update off | `AUTO_UPDATE=off bash /opt/fitness-planner/deploy/install.sh` |
+
+**Auto-update** checks GitHub once a day, starting within 30 minutes after the time you set. If nothing changed, it does nothing at all. If there are new commits, it runs the normal update, which restarts the app for about a minute, so pick a time nobody is mid-workout. If it finds GitHub's history was rewritten, it stops and logs that instead of updating; then do a one-time reset by hand:
+`git -C /opt/fitness-planner fetch origin && git -C /opt/fitness-planner reset --hard origin/main && bash /opt/fitness-planner/deploy/install.sh`.
+
+All installer options (`PORT`, `EXTRA_HOSTS`, `AUTO_UPDATE`, `AUTO_UPDATE_TIME`) are saved in `/etc/default/fitness-planner`, so updates keep them until you pass a new value.
 
 **Data:** `/var/lib/fitness-planner/fitness.db`. Include the container in your Proxmox backup job. The one-time upgrade to household profiles saved the single-user database beside it as `fitness.pre-profiles-<date>.db` before starting everyone fresh.
 

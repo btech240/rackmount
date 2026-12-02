@@ -3,20 +3,48 @@
 # Run as root from a clone of the repo:   bash deploy/install.sh
 # Safe to re-run: your data in /var/lib/fitness-planner is never touched.
 #
-# Options (environment variables):
+# Options (environment variables). Each is remembered in /etc/default/fitness-planner,
+# so later runs (and auto-updates) keep it until you give a new value:
 #   PORT=8080                         listen on another port (default 8000)
 #   EXTRA_HOSTS="fitness.lan,gym"     more names you type in the browser to reach the app
+#   AUTO_UPDATE=on                    check GitHub once a day and update when there's something new
+#   AUTO_UPDATE_TIME=12:00            when to check: 24-hour HH:MM, container's time zone
+#                                     (default 04:00; runs within 30 minutes after it)
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR=/var/lib/fitness-planner
 SERVICE=fitness-planner
 APP_USER=fitness
-PORT="${PORT:-8000}"
 UNIT=/etc/systemd/system/$SERVICE.service
 DROPIN_DIR=/etc/systemd/system/$SERVICE.service.d
+UPDATE_UNIT=/etc/systemd/system/$SERVICE-update
+DEFAULTS=/etc/default/$SERVICE
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root." >&2; exit 1; }
+
+# ---- options: given now, else what an earlier run saved, else the default ----
+OPTIONS="PORT EXTRA_HOSTS AUTO_UPDATE AUTO_UPDATE_TIME"
+declare -A GIVEN=()
+for opt in $OPTIONS; do
+  if [ -n "${!opt+x}" ]; then GIVEN[$opt]="${!opt}"; fi
+done
+if [ -f "$DEFAULTS" ]; then
+  # shellcheck disable=SC1090
+  . "$DEFAULTS"
+fi
+for opt in "${!GIVEN[@]}"; do printf -v "$opt" '%s' "${GIVEN[$opt]}"; done
+PORT="${PORT:-8000}"
+EXTRA_HOSTS="${EXTRA_HOSTS:-}"
+AUTO_UPDATE="${AUTO_UPDATE:-off}"
+AUTO_UPDATE_TIME="${AUTO_UPDATE_TIME:-04:00}"
+if ! [[ "$PORT" =~ ^[0-9]+$ ]] || [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+  echo "PORT must be a number from 1 to 65535." >&2; exit 1
+fi
+[[ "$AUTO_UPDATE" =~ ^(on|off)$ ]] || { echo "AUTO_UPDATE must be on or off." >&2; exit 1; }
+[[ "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || {
+  echo "AUTO_UPDATE_TIME must be 24-hour HH:MM, e.g. 04:00 or 12:30." >&2; exit 1; }
+for opt in $OPTIONS; do printf '%s=%q\n' "$opt" "${!opt}"; done > "$DEFAULTS"
 
 echo "==> Installing system packages"
 apt-get update -qq
@@ -42,14 +70,6 @@ mkdir -p "$DATA_DIR/photos"
 chown -R "$APP_USER:$APP_USER" "$DATA_DIR/photos"
 
 # Names and addresses the app answers to (blocks DNS-rebinding tricks from other websites).
-# EXTRA_HOSTS is remembered in /etc/default/fitness-planner so updates keep it.
-DEFAULTS=/etc/default/$SERVICE
-if [ -n "${EXTRA_HOSTS:-}" ]; then
-  printf 'EXTRA_HOSTS="%s"\n' "$EXTRA_HOSTS" > "$DEFAULTS"
-elif [ -f "$DEFAULTS" ]; then
-  # shellcheck disable=SC1090
-  . "$DEFAULTS"
-fi
 ALLOWED="localhost,127.0.0.1,$(hostname)"
 for ip in $(hostname -I); do ALLOWED="$ALLOWED,$ip"; done
 [ -n "${EXTRA_HOSTS:-}" ] && ALLOWED="$ALLOWED,$EXTRA_HOSTS"
@@ -128,6 +148,41 @@ else
     journalctl -u "$SERVICE" -n 30 --no-pager >&2
     exit 1
   fi
+fi
+
+# ---- daily auto-update (opt-in) ----
+if [ "$AUTO_UPDATE" = on ]; then
+  cat >"$UPDATE_UNIT.service" <<EOF
+[Unit]
+Description=Rackmount: update from GitHub if there is something new
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/env bash $APP_DIR/deploy/auto-update.sh
+EOF
+  cat >"$UPDATE_UNIT.timer" <<EOF
+[Unit]
+Description=Rackmount: daily update check at $AUTO_UPDATE_TIME
+
+[Timer]
+OnCalendar=*-*-* $AUTO_UPDATE_TIME:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now "$SERVICE-update.timer" >/dev/null 2>&1
+  echo "==> Auto-update on: checks daily at $AUTO_UPDATE_TIME (starts within 30 min). Log: journalctl -u $SERVICE-update"
+elif [ -f "$UPDATE_UNIT.timer" ]; then
+  systemctl disable --now "$SERVICE-update.timer" >/dev/null 2>&1 || true
+  rm -f "$UPDATE_UNIT.timer" "$UPDATE_UNIT.service"
+  systemctl daemon-reload
+  echo "==> Auto-update turned off."
 fi
 
 echo "==> Version $(git -C "$APP_DIR" log -1 --format='%h %s' 2>/dev/null || echo unknown)"
