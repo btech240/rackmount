@@ -3,13 +3,14 @@
 //     preserves the tap that unlocked audio, so the rest-over beep is allowed to play
 //     (iPhone Safari only lets a page make sound after a tap on that same page).
 //  2. Rest timer counted from the last logged set (survives reloads). When rest is
-//     over it beeps (and vibrates on Android), shows "Go" for a few seconds and hides
+//     over it plays the person's chosen sound (and vibrates on Android), shows "Go" for a few seconds and hides
 //     itself; there is deliberately no count-up while you do your set. Phones pause
 //     web pages that are off screen, so this only fires while the app is open.
 (function () {
   "use strict";
 
   // ---- audio ------------------------------------------------------------------------
+  var restEl = document.getElementById("rest");
   var SOUND_KEY = "fp.restSound";
   var ctx = null;
 
@@ -72,14 +73,13 @@
     src.start(0);
   }
 
-  // Rest-over cue, built to cut through music playing in another app: two bursts of
-  // "ding-ding-DING" around 1.5–2 kHz (where hearing is most sensitive and music is
-  // thinner), square + sine for a bright edge, pushed through a compressor so it sits
-  // near full volume without clipping.
-  var NOTES = [[0, 1568], [0.2, 1568], [0.4, 2093], [0.85, 1568], [1.05, 1568], [1.25, 2093]];
+  // The rest-over cue: the sound this person picked in Settings (sounds.js plays it).
+  function chosenSound() {
+    return (restEl && restEl.dataset.sound) || "triple";
+  }
 
   function beep() {
-    if (!ctx || !soundOn()) return;
+    if (!ctx || !soundOn() || chosenSound() === "off" || !window.RackmountSounds) return;
     if (ctx.state === "running") { playCue(); return; }
     var asked = performance.now();
     resumeAudio().then(function () {
@@ -89,33 +89,7 @@
   }
 
   function playCue() {
-    var t = ctx.currentTime + 0.02;
-    var comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.knee.value = 6;
-    comp.ratio.value = 12;
-    comp.attack.value = 0.002;
-    comp.release.value = 0.1;
-    var master = ctx.createGain();
-    master.gain.value = 1.4;            // make-up gain after the compressor
-    comp.connect(master).connect(ctx.destination);
-    NOTES.forEach(function (note) {
-      var start = t + note[0];
-      var env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, start);
-      env.gain.exponentialRampToValueAtTime(0.9, start + 0.01);
-      env.gain.setValueAtTime(0.9, start + 0.1);
-      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
-      env.connect(comp);
-      ["square", "sine"].forEach(function (type) {
-        var osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.value = note[1];
-        osc.connect(env);
-        osc.start(start);
-        osc.stop(start + 0.18);
-      });
-    });
+    window.RackmountSounds.play(ctx, chosenSound());
   }
 
   // touchend/click count as a tap for audio on iPhone; pointerdown alone may not.
@@ -132,7 +106,6 @@
   });
 
   // ---- rest timer ----------------------------------------------------------------------
-  var restEl = document.getElementById("rest");
   var timer = { last: null, rest: 90000, dismissed: false, alerted: true };
   var GO_SHOWN_MS = 4000; // after rest ends, show "Go" briefly, then hide: no count-up to manage
 
@@ -194,7 +167,8 @@
     if (!note) return;
     var alive = audioAlive();   // also keeps watching the clock while the beep is off
     var text = "Turn off silent mode to hear the beep";
-    if (!soundOn()) text = "Beep is off";
+    if (chosenSound() === "off") text = "Rest alert sound is off in Settings";
+    else if (!soundOn()) text = "Beep is off";
     else if (!alive) text = "Sound paused: tap anywhere to turn it on";
     if (note.textContent !== text) note.textContent = text;
   }

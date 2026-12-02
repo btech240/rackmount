@@ -55,7 +55,7 @@ Logging a set starts the **rest timer** (see below) and moves you to the next se
 ### Rest timer
 After each set, a pink bar at the bottom counts down your rest (length depends on your goal).
 
-- When rest is over it **beeps**, shows **Go** for a few seconds, and disappears. Nothing to tap.
+- When rest is over it plays **your alert sound** (pick one in **Settings → Rest alert**), shows **Go** for a few seconds, and disappears. Nothing to tap.
 - **Skip** ends the rest early.
 - The **speaker button** turns the beep off/on for your phone. Turning it on plays the beep once, so you can check your volume.
 - The beep plays **over your music** (it doesn't pause it), but it follows the ring/silent switch: on silent, you only get the on-screen timer. A reminder sits under the timer.
@@ -63,7 +63,7 @@ After each set, a pink bar at the bottom counts down your rest (length depends o
 - iPhone notes: the beep only plays while the app is open on screen (set **Auto-Lock** to 5 minutes or more), and iPhones can't vibrate for websites.
 
 ### How to (with photos)
-Open **How to** on any card for step-by-step instructions, with **start** and **end** position photos underneath. Tap a photo to see it full size.
+Tap the **How to** button on any card for step-by-step instructions, with **start** and **end** position photos underneath. Tap a photo to see it full size.
 
 ### Changing today's workout
 On an open card, before you've logged a set on that exercise:
@@ -143,6 +143,23 @@ Bodyweight exercises are always available. After saving, the app tells you how m
 
 - **Exercises per workout** — 2 to 10.
 - **Units** — lb or kg.
+
+### Rest alert (just for you)
+Pick the sound that plays when rest is over, and tap ▶ to hear each one first:
+
+| Sound | Feel |
+|-------|------|
+| **Triple ding** (default) | ding-ding-DING once, 0.6 s |
+| Triple ding ×2 | the same twice, loudest, 1.4 s |
+| Ding-dong | two rising tones |
+| Chime | one soft ring |
+| Bell | warm, rings out for about a second |
+| Marimba | three soft wooden notes |
+| Rising whistle | quick sweep upward |
+| Tap | three soft taps, the most subtle |
+| No sound | timer and "Go" on screen only |
+
+The speaker button on the rest bar still mutes it for the current workout.
 
 Changes apply to your *next* workout. If one is already showing, tap **New exercises** (before logging anything) to rebuild it.
 

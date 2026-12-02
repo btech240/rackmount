@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from . import catalog, db, generator, inventory as inv, photos
 from .recovery import DECAY_HOURS, LoggedSet, recovery
 
-DEFAULT_SETTINGS = {"goal": "hypertrophy", "n_exercises": 5, "units": "lb"}
+DEFAULT_SETTINGS = {"goal": "hypertrophy", "n_exercises": 5, "units": "lb", "rest_sound": "triple"}
 PROFILE_COLORS = ["#FF3EA5", "#2EE6D6", "#FFD23F", "#B86BFF", "#FF8A3D", "#4C8DFF", "#7CF29C"]
 MAX_NAME = 30
 
@@ -95,14 +95,36 @@ def settings(conn: sqlite3.Connection, pid: int) -> dict:
     out = dict(DEFAULT_SETTINGS)
     if p:
         out.update(goal=_clean_goal(p["goal"]), n_exercises=_clean_count(p["n_exercises"]),
-                   units="kg" if p["units"] == "kg" else "lb")
+                   units="kg" if p["units"] == "kg" else "lb", rest_sound=_clean_sound(p["rest_sound"]))
     out["inventory"] = inv.merged(db.get_setting(conn, "inventory"))
     return out
 
 
-def save_personal_settings(conn: sqlite3.Connection, pid: int, goal: str, n_exercises, units: str) -> None:
+# Rest-over alert sounds (played by app/static/sounds.js): key -> (name, description).
+REST_SOUNDS = {
+    "triple": ("Triple ding", "Ding-ding-DING, once · 0.6 s"),
+    "triple2": ("Triple ding ×2", "Played twice · loudest · 1.4 s"),
+    "dingdong": ("Ding-dong", "Two tones, up · 0.5 s"),
+    "chime": ("Chime", "One soft ring · 0.8 s"),
+    "bell": ("Bell", "Warm bell that rings out · 1.2 s"),
+    "marimba": ("Marimba", "Three soft wooden notes · 0.5 s"),
+    "whistle": ("Rising whistle", "Quick sweep upward · 0.4 s"),
+    "tap": ("Tap", "Three low taps · most subtle · 0.4 s"),
+    "off": ("No sound", "Timer and \"Go\" on screen only"),
+}
+DEFAULT_SOUND = "triple"
+
+
+def _clean_sound(value) -> str:
+    return value if value in REST_SOUNDS else DEFAULT_SOUND
+
+
+def save_personal_settings(conn: sqlite3.Connection, pid: int, goal: str, n_exercises, units: str,
+                           rest_sound: str | None = None) -> None:
     conn.execute("UPDATE profiles SET goal = ?, n_exercises = ?, units = ? WHERE id = ?",
                  (_clean_goal(goal), _clean_count(n_exercises), "kg" if units == "kg" else "lb", pid))
+    if rest_sound is not None:
+        conn.execute("UPDATE profiles SET rest_sound = ? WHERE id = ?", (_clean_sound(rest_sound), pid))
 
 
 def excluded_ids(conn: sqlite3.Connection, pid: int) -> set[str]:

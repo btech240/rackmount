@@ -7,6 +7,8 @@ database file first, then everything but the equipment list is cleared.
 
 Schema version 3 adds workout_skips (exercises swapped, removed or regenerated away
 in an unfinished workout). Upgrading from version 2 only adds that table.
+
+Schema version 4 adds profiles.rest_sound (each person's rest-over alert).
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -31,6 +33,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     goal        TEXT NOT NULL DEFAULT 'hypertrophy',
     n_exercises INTEGER NOT NULL DEFAULT 5,
     units       TEXT NOT NULL DEFAULT 'lb',
+    rest_sound  TEXT NOT NULL DEFAULT 'triple',
     created_at  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workouts (
@@ -105,6 +108,10 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
     if conn.execute("PRAGMA user_version").fetchone()[0] < 2:
         _upgrade_from_v1(conn, path)
     conn.executescript(SCHEMA)
+    # columns added after a table existed (CREATE TABLE IF NOT EXISTS won't add them)
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(profiles)")}
+    if "rest_sound" not in cols:
+        conn.execute("ALTER TABLE profiles ADD COLUMN rest_sound TEXT NOT NULL DEFAULT 'triple'")
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()
 

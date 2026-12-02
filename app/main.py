@@ -502,7 +502,8 @@ def _equipment_inputs(s: dict, raw: dict | None = None) -> dict:
 def _settings_ctx(conn, p, s, saved=False, notice=None):
     excl = sorted((catalog.get(i) for i in service.excluded_ids(conn, p["id"])), key=lambda e: e["name"])
     pins = sorted((catalog.get(i) for i in service.pinned_ids(conn, p["id"])), key=lambda e: e["name"])
-    return {"s": s, "profile": p, "excluded": excl, "pinned": pins, "saved": saved, "notice": notice or {}}
+    return {"s": s, "profile": p, "excluded": excl, "pinned": pins, "saved": saved, "notice": notice or {},
+            "sounds": service.REST_SOUNDS}
 
 
 @app.get("/settings", response_class=HTMLResponse)
@@ -531,7 +532,7 @@ async def save_settings(request: Request):
         prof = current_profile(request, conn)
         if not prof:
             return pick_profile()
-        service.save_personal_settings(conn, prof["id"], goal, n, units)
+        service.save_personal_settings(conn, prof["id"], goal, n, units, form.get("rest_sound"))
     return redirect("/settings?saved=1")
 
 

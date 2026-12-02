@@ -133,7 +133,7 @@ def test_upgrade_from_v2_keeps_everything(tmp_path, monkeypatch):
     conn.close()
 
     conn = db.connect()
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert conn.execute("SELECT COUNT(*) FROM workouts").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM pinned").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM workout_skips").fetchone()[0] == 0

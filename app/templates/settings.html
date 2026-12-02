@@ -45,6 +45,25 @@
     <p class="muted small">Equipment is on the <a href="/gym">Gym</a> tab, shared by everyone in the house.</p>
   </section>
 
+  <section class="card" id="sound">
+    <div class="card-head"><h2>Rest alert</h2><span class="muted small">Just for {{ profile.name }}</span></div>
+    <p class="muted small">Plays when rest is over. Tap ▶ to hear one. The speaker on the rest bar still mutes it for a workout.</p>
+    <fieldset class="sound-list">
+      <legend class="sr">Rest alert sound</legend>
+      {% for key, (name, desc) in sounds.items() %}
+        <div class="sound-row">
+          <label class="sound-pick">
+            <input type="radio" name="rest_sound" value="{{ key }}" {% if s.rest_sound == key %}checked{% endif %}>
+            <span class="sound-text"><span class="sound-name">{{ name }}</span><span class="sound-desc">{{ desc }}</span></span>
+          </label>
+          {% if key != 'off' %}
+          <button type="button" class="sound-play" data-sound-preview="{{ key }}" aria-label="Play {{ name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg></button>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+  </section>
+
   <button class="btn primary block">Save settings</button>
 </form>
 
@@ -87,4 +106,5 @@
     <button class="btn danger" disabled>Delete</button>
   </form>
 </section>
+<script src="{{ asset('sounds.js') }}"></script>
 {% endblock %}
